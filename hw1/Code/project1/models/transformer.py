@@ -142,8 +142,20 @@ class TransformerEncoderLayer(nn.Module):
                            计算注意力会被填充为-inf，这样最终生成注意力经过softmax时输出就趋向于0，相当于忽略不计
         pos: [494, bs, 256]  位置编码
         """
-        # TODO: 实现 Transformer 编码器层的前向传播逻辑（参考DETR论文中Section A.3 & Fig.10）
-        pass 
+        # 1. 准备 Q 和 K，加上位置编码
+        q = k = self.with_pos_embed(src, pos)
+        # 2. 多头自注意力
+        src2 = self.self_attn(q, k, value=src, attn_mask=src_mask,
+                              key_padding_mask=src_key_padding_mask)[0]
+        # 3. 残差连接 + Post-LN
+        src = src + self.dropout1(src2)
+        src = self.norm1(src)
+        # 4. 前馈网络 FFN
+        src2 = self.linear2(self.dropout(self.activation(self.linear1(src))))
+        # 5. 残差连接 + Post-LN
+        src = src + self.dropout2(src2)
+        src = self.norm2(src)
+        return src
  
 
     def forward_pre(self, src,
@@ -158,7 +170,16 @@ class TransformerEncoderLayer(nn.Module):
         pos: [494, bs, 256]  位置编码
         """
         # TODO: 实现 Transformer 编码器层的前向传播逻辑（参考DETR论文中Section A.3 & Fig.10）
-        pass
+        q = k = self.with_pos_embed(src, pos)
+        src = self.norm1(src)
+        src2 = self.self_attn(q, k, value=src, attn_mask=src_mask,
+                              key_padding_mask=src_key_padding_mask)[0]
+        src = src + self.dropout1(src2)
+        src = self.norm2(src)
+        src2 = self.linear2(self.dropout(self.activation(self.linear1(src))))
+        src = src + self.dropout2(src2)
+        return src
+        
 
     def forward(self, src,
                 src_mask: Optional[Tensor] = None,
